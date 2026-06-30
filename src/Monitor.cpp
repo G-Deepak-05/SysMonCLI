@@ -1,8 +1,12 @@
 #include "Monitor.h"
 #include <chrono>
 
-Monitor::Monitor(int interval) : running(false), intervalSeconds(interval), globalCpuUsage(0.0) {
+Monitor::Monitor(int interval, Database* db) : running(false), intervalSeconds(interval), globalCpuUsage(0.0), db(db) {
     prevCpuStats = ProcReader::readCpuStats();
+    prevNetStats = ProcReader::readNetworkStats();
+    prevDiskStats = ProcReader::readDiskStats();
+    netRxRate = 0; netTxRate = 0;
+    diskReadRate = 0; diskWriteRate = 0;
 }
 
 Monitor::~Monitor() {
@@ -26,18 +30,31 @@ void Monitor::stop() {
 }
 
 void Monitor::calculateCpuUsages() {
-    unsigned long long prevTotal = prevCpuStats.getTotal();
-    unsigned long long prevIdle = prevCpuStats.getIdleTime();
-    unsigned long long currTotal = currentCpuStats.getTotal();
-    unsigned long long currIdle = currentCpuStats.getIdleTime();
+    if (prevCpuStats.empty() || currentCpuStats.empty()) return;
 
-    unsigned long long totalDiff = currTotal - prevTotal;
-    unsigned long long idleDiff = currIdle - prevIdle;
-    if (totalDiff > 0) {
-        globalCpuUsage = 100.0 * (totalDiff - idleDiff) / totalDiff;
-    } else {
-        globalCpuUsage = 0.0;
+    coreUsages.clear();
+    unsigned long long mainTotalDiff = 0;
+    
+    for (size_t i = 0; i < currentCpuStats.size() && i < prevCpuStats.size(); ++i) {
+        unsigned long long prevTotal = prevCpuStats[i].getTotal();
+        unsigned long long prevIdle = prevCpuStats[i].getIdleTime();
+        unsigned long long currTotal = currentCpuStats[i].getTotal();
+        unsigned long long currIdle = currentCpuStats[i].getIdleTime();
+
+        unsigned long long tDiff = currTotal - prevTotal;
+        unsigned long long iDiff = currIdle - prevIdle;
+        
+        double usage = 0.0;
+        if (tDiff > 0) usage = 100.0 * (tDiff - iDiff) / tDiff;
+        
+        if (i == 0) {
+            globalCpuUsage = usage;
+            mainTotalDiff = tDiff;
+        } else {
+            coreUsages.push_back(usage);
+        }
     }
+
     for (auto& proc : currentProcesses) {
         auto it = prevProcesses.find(proc.getPid());
         if (it != prevProcesses.end()) {
@@ -45,8 +62,8 @@ void Monitor::calculateCpuUsages() {
             unsigned long long procTotalCurr = proc.getUtime() + proc.getStime();
             if (procTotalCurr >= procTotalPrev) {
                 unsigned long long procDiff = procTotalCurr - procTotalPrev;
-                if (totalDiff > 0) {
-                    double usage = 100.0 * static_cast<double>(procDiff) / static_cast<double>(totalDiff);
+                if (mainTotalDiff > 0) {
+                    double usage = 100.0 * static_cast<double>(procDiff) / static_cast<double>(mainTotalDiff);
                     proc.setCpuUsage(usage);
                 }
             }
@@ -54,10 +71,12 @@ void Monitor::calculateCpuUsages() {
     }
 }
 
-void Monitor::backgroundTask() {
+    void Monitor::backgroundTask() {
     while (running) {
-        SystemCpuStats newCpu = ProcReader::readCpuStats();
+        std::vector<SystemCpuStats> newCpu = ProcReader::readCpuStats();
         SystemMemoryStats newMem = ProcReader::readMemoryStats();
+        SystemNetworkStats newNet = ProcReader::readNetworkStats();
+        SystemDiskStats newDisk = ProcReader::readDiskStats();
         std::vector<Process> newProcs = ProcReader::readProcesses();
 
         {
@@ -67,9 +86,30 @@ void Monitor::backgroundTask() {
             currentProcesses = newProcs;
             calculateCpuUsages();
             prevCpuStats = currentCpuStats;
+            
+            if (newNet.rxBytes >= prevNetStats.rxBytes) {
+                netRxRate = static_cast<double>(newNet.rxBytes - prevNetStats.rxBytes) / intervalSeconds;
+                netTxRate = static_cast<double>(newNet.txBytes - prevNetStats.txBytes) / intervalSeconds;
+            }
+            if (newDisk.readBytes >= prevDiskStats.readBytes) {
+                diskReadRate = static_cast<double>(newDisk.readBytes - prevDiskStats.readBytes) / intervalSeconds;
+                diskWriteRate = static_cast<double>(newDisk.writeBytes - prevDiskStats.writeBytes) / intervalSeconds;
+            }
+            
+            prevNetStats = newNet;
+            prevDiskStats = newDisk;
+
             prevProcesses.clear();
             for (const auto& p : currentProcesses) {
                 prevProcesses.insert_or_assign(p.getPid(), p);
+            }
+            
+            if (db) {
+                long usedMem = newMem.memTotal - newMem.memAvailable;
+                if (newMem.memAvailable == 0) {
+                    usedMem = newMem.memTotal - newMem.memFree - newMem.buffers - newMem.cached;
+                }
+                db->insertMetrics(globalCpuUsage, usedMem, netRxRate, netTxRate, diskReadRate, diskWriteRate);
             }
         }
 
@@ -89,7 +129,17 @@ double Monitor::getGlobalCpuUsage() const {
     return globalCpuUsage;
 }
 
+std::vector<double> Monitor::getCoreUsages() const {
+    std::lock_guard<std::mutex> lock(dataMutex);
+    return coreUsages;
+}
+
 SystemMemoryStats Monitor::getMemoryStats() const {
     std::lock_guard<std::mutex> lock(dataMutex);
     return currentMemStats;
 }
+
+double Monitor::getNetRxRate() const { std::lock_guard<std::mutex> lock(dataMutex); return netRxRate; }
+double Monitor::getNetTxRate() const { std::lock_guard<std::mutex> lock(dataMutex); return netTxRate; }
+double Monitor::getDiskReadRate() const { std::lock_guard<std::mutex> lock(dataMutex); return diskReadRate; }
+double Monitor::getDiskWriteRate() const { std::lock_guard<std::mutex> lock(dataMutex); return diskWriteRate; }

@@ -1,30 +1,27 @@
 #include "Monitor.h"
-#include "CLI.h"
+#include "Server.h"
+#include "Database.h"
 #include <iostream>
-#include <string>
-#include <stdexcept>
+#include <thread>
+#include <memory>
 
-int main(int argc, char* argv[]) {
-    int interval = 1;
-    for (int i = 1; i < argc; ++i) {
-        std::string arg = argv[i];
-        if (arg == "--interval" && i + 1 < argc) {
-            try {
-                interval = std::stoi(argv[i + 1]);
-            } catch (const std::invalid_argument& e) {
-                std::cerr << "Invalid interval value. Defaulting to 1 second.\n";
-            }
-            i++;
-        }
+int main() {
+    std::cout << "Starting SysMonCLI Backend Server..." << std::endl;
+
+    Database db("sysmon.db");
+    if (!db.init()) {
+        std::cerr << "Warning: Failed to initialize SQLite database. History will not be saved." << std::endl;
     }
 
-    Monitor monitor(interval);
+    // Initialize the monitor (reads /proc every 1 second)
+    Monitor monitor(1, &db);
     monitor.start();
 
-    CLI cli(monitor);
-    cli.run();
+    // Initialize and start the REST API server
+    Server server(monitor, 8080, &db);
+    server.run();
 
     monitor.stop();
-    std::cout << "\033[2J\033[1;1H";
+    
     return 0;
 }

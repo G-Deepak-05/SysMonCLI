@@ -12,8 +12,8 @@ set(SOURCES
     src/Process.cpp
     src/ProcReader.cpp
     src/Monitor.cpp
-    src/Reporter.cpp
-    src/CLI.cpp
+    src/Server.cpp
+    src/Database.cpp
 )
 add_executable(SysMonCLI ${SOURCES})
-target_link_libraries(SysMonCLI PRIVATE Threads::Threads)
+target_link_libraries(SysMonCLI PRIVATE Threads::Threads sqlite3)
