@@ -25,10 +25,10 @@ private:
     std::vector<double> coreUsages;
     SystemNetworkStats prevNetStats;
     SystemDiskStats prevDiskStats;
-    double netRxRate; // bytes/sec
-    double netTxRate; // bytes/sec
-    double diskReadRate; // bytes/sec
-    double diskWriteRate; // bytes/sec
+    double netRxRate;
+    double netTxRate;
+    double diskReadRate;
+    double diskWriteRate;
     Database* db;
 
     void backgroundTask();
@@ -45,7 +45,6 @@ public:
     double getGlobalCpuUsage() const;
     std::vector<double> getCoreUsages() const;
     SystemMemoryStats getMemoryStats() const;
-    
     double getNetRxRate() const;
     double getNetTxRate() const;
     double getDiskReadRate() const;
