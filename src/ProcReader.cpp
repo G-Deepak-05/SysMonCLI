@@ -156,19 +156,16 @@ SystemNetworkStats ProcReader::readNetworkStats() {
     std::ifstream file("/proc/net/dev");
     if (file.is_open()) {
         std::string line;
-        std::getline(file, line); // Skip headers
         std::getline(file, line);
-        
+        std::getline(file, line);
         while (std::getline(file, line)) {
             std::istringstream iss(line);
             std::string interfaceName;
             iss >> interfaceName;
-            
             if (interfaceName.find("lo") == std::string::npos) {
                 long long rxBytes, rxPackets, rxErrs, rxDrop, rxFifo, rxFrame, rxCompressed, rxMulticast;
                 long long txBytes;
                 iss >> rxBytes >> rxPackets >> rxErrs >> rxDrop >> rxFifo >> rxFrame >> rxCompressed >> rxMulticast >> txBytes;
-                
                 stats.rxBytes += rxBytes;
                 stats.txBytes += txBytes;
             }
@@ -187,11 +184,9 @@ SystemDiskStats ProcReader::readDiskStats() {
             int major, minor;
             std::string deviceName;
             iss >> major >> minor >> deviceName;
-            
             if (deviceName.find("loop") == std::string::npos && deviceName.find("ram") == std::string::npos) {
                 long long readsCompleted, readsMerged, sectorsRead, timeReading;
                 long long writesCompleted, writesMerged, sectorsWritten;
-                
                 if (iss >> readsCompleted >> readsMerged >> sectorsRead >> timeReading >> writesCompleted >> writesMerged >> sectorsWritten) {
                     stats.readBytes += sectorsRead * 512;
                     stats.writeBytes += sectorsWritten * 512;

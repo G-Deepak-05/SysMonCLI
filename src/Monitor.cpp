@@ -34,7 +34,6 @@ void Monitor::calculateCpuUsages() {
 
     coreUsages.clear();
     unsigned long long mainTotalDiff = 0;
-    
     for (size_t i = 0; i < currentCpuStats.size() && i < prevCpuStats.size(); ++i) {
         unsigned long long prevTotal = prevCpuStats[i].getTotal();
         unsigned long long prevIdle = prevCpuStats[i].getIdleTime();
@@ -43,10 +42,8 @@ void Monitor::calculateCpuUsages() {
 
         unsigned long long tDiff = currTotal - prevTotal;
         unsigned long long iDiff = currIdle - prevIdle;
-        
         double usage = 0.0;
         if (tDiff > 0) usage = 100.0 * (tDiff - iDiff) / tDiff;
-        
         if (i == 0) {
             globalCpuUsage = usage;
             mainTotalDiff = tDiff;
@@ -86,7 +83,6 @@ void Monitor::calculateCpuUsages() {
             currentProcesses = newProcs;
             calculateCpuUsages();
             prevCpuStats = currentCpuStats;
-            
             if (newNet.rxBytes >= prevNetStats.rxBytes) {
                 netRxRate = static_cast<double>(newNet.rxBytes - prevNetStats.rxBytes) / intervalSeconds;
                 netTxRate = static_cast<double>(newNet.txBytes - prevNetStats.txBytes) / intervalSeconds;
@@ -95,7 +91,6 @@ void Monitor::calculateCpuUsages() {
                 diskReadRate = static_cast<double>(newDisk.readBytes - prevDiskStats.readBytes) / intervalSeconds;
                 diskWriteRate = static_cast<double>(newDisk.writeBytes - prevDiskStats.writeBytes) / intervalSeconds;
             }
-            
             prevNetStats = newNet;
             prevDiskStats = newDisk;
 
@@ -103,7 +98,6 @@ void Monitor::calculateCpuUsages() {
             for (const auto& p : currentProcesses) {
                 prevProcesses.insert_or_assign(p.getPid(), p);
             }
-            
             if (db) {
                 long usedMem = newMem.memTotal - newMem.memAvailable;
                 if (newMem.memAvailable == 0) {

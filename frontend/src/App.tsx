@@ -68,16 +68,16 @@ function PaneHeader({ title, icon, rightElement }: { title: string, icon: React.
   )
 }
 
-// Generate distinct neon colors for cores
+
 const coreColors = [
-  '#39ff14', // Neon green
-  '#00ffff', // Cyan
-  '#ff00ff', // Magenta
-  '#ffff00', // Yellow
-  '#ff4500', // Orange Red
-  '#1e90ff', // Dodger Blue
-  '#ff1493', // Deep Pink
-  '#00fa9a', // Medium Spring Green
+  '#39ff14',
+  '#00ffff',
+  '#ff00ff',
+  '#ffff00',
+  '#ff4500',
+  '#1e90ff',
+  '#ff1493',
+  '#00fa9a',
 ]
 
 function App() {
@@ -99,7 +99,6 @@ function App() {
         if (sysRes.ok) {
           const stats: SystemStats = await sysRes.json()
           setSysStats(stats)
-          
           if (stats.core_usages) {
             setNumCores(stats.core_usages.length)
           }
@@ -107,7 +106,6 @@ function App() {
           setCpuHistory(prev => {
             const now = new Date()
             const timeStr = `${now.getHours()}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`
-            
             const newDataPoint: CpuHistoryData = { time: timeStr, cpu: stats.cpu_usage }
             if (stats.core_usages) {
               stats.core_usages.forEach((val, idx) => {
@@ -116,11 +114,10 @@ function App() {
             }
 
             const newHistory = [...prev, newDataPoint]
-            if (newHistory.length > 60) newHistory.shift() 
+            if (newHistory.length > 60) newHistory.shift()
             return newHistory
           })
         }
-        
         const procRes = await fetch('http://localhost:8080/api/processes')
         if (procRes.ok) {
           setProcesses(await procRes.json())
@@ -132,11 +129,10 @@ function App() {
 
     const fetchHistoryData = async () => {
       try {
-        // Fetch last 5 minutes (300 seconds)
         const histRes = await fetch('http://localhost:8080/api/history?limit=300')
         if (histRes.ok) {
           const data = await histRes.json()
-          setCpuHistory(data) // The backend already formats it correctly
+          setCpuHistory(data)
         }
       } catch (e) {
         console.error("Fetch history error", e)
@@ -144,11 +140,11 @@ function App() {
     }
 
     if (viewMode === 'live') {
-      fetchLiveData() // Initial fetch
+      fetchLiveData()
       interval = setInterval(fetchLiveData, 1000)
     } else {
       fetchHistoryData()
-      interval = setInterval(fetchHistoryData, 5000) // Poll history less frequently
+      interval = setInterval(fetchHistoryData, 5000)
     }
 
     return () => {
@@ -156,7 +152,6 @@ function App() {
     }
   }, [viewMode])
 
-  // When switching back to live, clear history to avoid jumping charts
   useEffect(() => {
     if (viewMode === 'live') {
       setCpuHistory([])
@@ -202,7 +197,6 @@ function App() {
     })
     .slice(0, 100)
 
-  // SVG Icons
   const CpuIcon = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect><rect x="9" y="9" width="6" height="6"></rect></svg>
   const MemIcon = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line></svg>
   const ProcIcon = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
@@ -211,11 +205,11 @@ function App() {
 
   const toggleBtn = (
     <div style={{ display: 'flex', gap: '4px', fontSize: '12px' }}>
-      <button 
+      <button
         style={{ background: viewMode === 'live' ? 'var(--accent-green)' : 'transparent', color: viewMode === 'live' ? '#000' : 'var(--text-muted)', border: '1px solid var(--accent-green)', borderRadius: '4px', padding: '2px 8px', cursor: 'pointer', outline: 'none' }}
         onClick={() => setViewMode('live')}
       >Live</button>
-      <button 
+      <button
         style={{ background: viewMode === 'history' ? 'var(--accent-green)' : 'transparent', color: viewMode === 'history' ? '#000' : 'var(--text-muted)', border: '1px solid var(--accent-green)', borderRadius: '4px', padding: '2px 8px', cursor: 'pointer', outline: 'none' }}
         onClick={() => setViewMode('history')}
       >5m History</button>
@@ -224,8 +218,7 @@ function App() {
 
   return (
     <div className="app-workspace">
-      
-      {/* CPU PANE */}
+      {}
       <div className="pane pane-cpu">
         <PaneHeader title="CPU History [sysmon]" icon={CpuIcon} rightElement={toggleBtn} />
         <div className="pane-content" style={{ padding: '20px 0 0 0' }}>
@@ -234,25 +227,23 @@ function App() {
               <LineChart data={cpuHistory} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <XAxis dataKey="time" hide />
                 <YAxis domain={[0, 100]} stroke="var(--border-color)" tick={{fill: 'var(--text-muted)', fontSize: 10}} />
-                <Tooltip 
+                <Tooltip
                   contentStyle={{ backgroundColor: 'var(--bg-pane)', borderColor: 'var(--border-color)', color: 'var(--text-main)', fontSize: 12, fontFamily: 'var(--font-mono)' }}
                   itemStyle={{ color: 'var(--text-main)' }}
                 />
-                
-                {/* Global CPU is thick white line */}
+                {}
                 <Line type="monotone" dataKey="cpu" name="Global CPU" stroke="#ffffff" strokeWidth={3} dot={false} isAnimationActive={false} />
-                
-                {/* Individual cores are thinner neon lines */}
+                {}
                 {viewMode === 'live' && Array.from({length: numCores}).map((_, idx) => (
-                  <Line 
+                  <Line
                     key={`core${idx}`}
-                    type="monotone" 
-                    dataKey={`core${idx}`} 
+                    type="monotone"
+                    dataKey={`core${idx}`}
                     name={`Core ${idx}`}
-                    stroke={coreColors[idx % coreColors.length]} 
-                    strokeWidth={1.5} 
-                    dot={false} 
-                    isAnimationActive={false} 
+                    stroke={coreColors[idx % coreColors.length]}
+                    strokeWidth={1.5}
+                    dot={false}
+                    isAnimationActive={false}
                   />
                 ))}
 
@@ -262,7 +253,7 @@ function App() {
         </div>
       </div>
 
-      {/* MEMORY PANE */}
+      {}
       <div className="pane pane-memory">
         <PaneHeader title="Memory Diagnostics" icon={MemIcon} />
         <div className="pane-content">
@@ -287,7 +278,7 @@ function App() {
         </div>
       </div>
 
-      {/* IO PANES */}
+      {}
       <div className="pane-io">
         <div className="pane">
           <PaneHeader title="Network I/O" icon={NetIcon} />
@@ -325,14 +316,14 @@ function App() {
         </div>
       </div>
 
-      {/* PROCESS EXPLORER PANE */}
+      {}
       <div className="pane pane-processes">
         <PaneHeader title="Process Explorer ~/sysmon" icon={ProcIcon} />
         <div className="pane-content">
-          <input 
-            type="text" 
-            className="search-input" 
-            placeholder="> filter by name or command..." 
+          <input
+            type="text"
+            className="search-input"
+            placeholder="> filter by name or command..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />

@@ -16,18 +16,14 @@ void Server::setCorsHeaders(httplib::Response& res) {
 }
 
 void Server::setupRoutes() {
-    // Handle OPTIONS for CORS preflight
     srv.Options(".*", [this](const httplib::Request&, httplib::Response& res) {
         setCorsHeaders(res);
         res.status = 200;
     });
 
-    // Endpoint for overall system stats
     srv.Get("/api/system", [this](const httplib::Request&, httplib::Response& res) {
         setCorsHeaders(res);
-        
         SystemMemoryStats mem = monitor.getMemoryStats();
-        
         long usedMem = mem.memTotal - mem.memAvailable;
         if (mem.memAvailable == 0) {
             usedMem = mem.memTotal - mem.memFree - mem.buffers - mem.cached;
@@ -49,11 +45,9 @@ void Server::setupRoutes() {
             {"read_rate", monitor.getDiskReadRate()},
             {"write_rate", monitor.getDiskWriteRate()}
         };
-        
         res.set_content(j.dump(), "application/json");
     });
 
-    // Endpoint to kill a process
     srv.Post("/api/kill", [this](const httplib::Request& req, httplib::Response& res) {
         setCorsHeaders(res);
         try {
@@ -76,11 +70,10 @@ void Server::setupRoutes() {
         }
     });
 
-    // Endpoint for history
     srv.Get("/api/history", [this](const httplib::Request& req, httplib::Response& res) {
         setCorsHeaders(res);
         if (db) {
-            int limit = 60; // Default 1 minute
+            int limit = 60;
             if (req.has_param("limit")) {
                 limit = std::stoi(req.get_param_value("limit"));
             }
@@ -92,13 +85,10 @@ void Server::setupRoutes() {
         }
     });
 
-    // Endpoint for process list
     srv.Get("/api/processes", [this](const httplib::Request&, httplib::Response& res) {
         setCorsHeaders(res);
-        
         std::vector<Process> procs = monitor.getProcesses();
         json j = json::array();
-        
         for (const auto& p : procs) {
             j.push_back({
                 {"pid", p.getPid()},
@@ -110,7 +100,6 @@ void Server::setupRoutes() {
                 {"command", p.getCommand()}
             });
         }
-        
         res.set_content(j.dump(), "application/json");
     });
 }

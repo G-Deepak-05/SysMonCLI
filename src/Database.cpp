@@ -13,7 +13,6 @@ bool Database::init() {
         std::cerr << "Failed to open DB: " << sqlite3_errmsg(db) << std::endl;
         return false;
     }
-    
     const char* sql = "CREATE TABLE IF NOT EXISTS metrics ("
                       "id INTEGER PRIMARY KEY AUTOINCREMENT,"
                       "timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,"
@@ -23,7 +22,6 @@ bool Database::init() {
                       "net_tx REAL,"
                       "disk_read REAL,"
                       "disk_write REAL);";
-                      
     char* errMsg = nullptr;
     if (sqlite3_exec(db, sql, nullptr, nullptr, &errMsg) != SQLITE_OK) {
         std::cerr << "Failed to create table: " << errMsg << std::endl;
@@ -35,7 +33,6 @@ bool Database::init() {
 
 void Database::insertMetrics(double cpu, double memUsed, double netRx, double netTx, double diskRead, double diskWrite) {
     if (!db) return;
-    
     std::string sql = "INSERT INTO metrics (cpu, mem_used, net_rx, net_tx, disk_read, disk_write) VALUES (" +
                       std::to_string(cpu) + ", " +
                       std::to_string(memUsed) + ", " +
@@ -43,7 +40,6 @@ void Database::insertMetrics(double cpu, double memUsed, double netRx, double ne
                       std::to_string(netTx) + ", " +
                       std::to_string(diskRead) + ", " +
                       std::to_string(diskWrite) + ");";
-                      
     char* errMsg = nullptr;
     if (sqlite3_exec(db, sql.c_str(), nullptr, nullptr, &errMsg) != SQLITE_OK) {
         std::cerr << "Insert failed: " << errMsg << std::endl;
@@ -54,9 +50,7 @@ void Database::insertMetrics(double cpu, double memUsed, double netRx, double ne
 nlohmann::json Database::getHistory(int limit) {
     nlohmann::json results = nlohmann::json::array();
     if (!db) return results;
-    
     std::string sql = "SELECT time(timestamp, 'localtime'), cpu, mem_used, net_rx, net_tx, disk_read, disk_write FROM metrics ORDER BY id DESC LIMIT " + std::to_string(limit) + ";";
-    
     sqlite3_stmt* stmt;
     if (sqlite3_prepare_v2(db, sql.c_str(), -1, &stmt, nullptr) == SQLITE_OK) {
         while (sqlite3_step(stmt) == SQLITE_ROW) {
@@ -77,7 +71,6 @@ nlohmann::json Database::getHistory(int limit) {
         }
         sqlite3_finalize(stmt);
     }
-    
     std::reverse(results.begin(), results.end());
     return results;
 }
