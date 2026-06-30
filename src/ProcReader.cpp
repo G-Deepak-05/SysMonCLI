@@ -15,19 +15,24 @@ unsigned long long SystemCpuStats::getIdleTime() const {
     return idle + iowait;
 }
 
-SystemCpuStats ProcReader::readCpuStats() {
-    SystemCpuStats stats = {0, 0, 0, 0, 0, 0, 0, 0};
+std::vector<SystemCpuStats> ProcReader::readCpuStats() {
+    std::vector<SystemCpuStats> allStats;
     std::ifstream file("/proc/stat");
     if (file.is_open()) {
         std::string line;
-        if (std::getline(file, line)) {
-            std::istringstream iss(line);
-            std::string cpuLabel;
-            iss >> cpuLabel >> stats.user >> stats.nice >> stats.system
-                >> stats.idle >> stats.iowait >> stats.irq >> stats.softirq >> stats.steal;
+        while (std::getline(file, line)) {
+            if (line.substr(0, 3) == "cpu") {
+                std::istringstream iss(line);
+                SystemCpuStats stats = {"", 0, 0, 0, 0, 0, 0, 0, 0};
+                iss >> stats.name >> stats.user >> stats.nice >> stats.system
+                    >> stats.idle >> stats.iowait >> stats.irq >> stats.softirq >> stats.steal;
+                allStats.push_back(stats);
+            } else {
+                break;
+            }
         }
     }
-    return stats;
+    return allStats;
 }
 
 SystemMemoryStats ProcReader::readMemoryStats() {
@@ -144,4 +149,55 @@ std::vector<Process> ProcReader::readProcesses() {
         }
     }
     return processes;
+}
+
+SystemNetworkStats ProcReader::readNetworkStats() {
+    SystemNetworkStats stats = {0, 0};
+    std::ifstream file("/proc/net/dev");
+    if (file.is_open()) {
+        std::string line;
+        std::getline(file, line); // Skip headers
+        std::getline(file, line);
+        
+        while (std::getline(file, line)) {
+            std::istringstream iss(line);
+            std::string interfaceName;
+            iss >> interfaceName;
+            
+            if (interfaceName.find("lo") == std::string::npos) {
+                long long rxBytes, rxPackets, rxErrs, rxDrop, rxFifo, rxFrame, rxCompressed, rxMulticast;
+                long long txBytes;
+                iss >> rxBytes >> rxPackets >> rxErrs >> rxDrop >> rxFifo >> rxFrame >> rxCompressed >> rxMulticast >> txBytes;
+                
+                stats.rxBytes += rxBytes;
+                stats.txBytes += txBytes;
+            }
+        }
+    }
+    return stats;
+}
+
+SystemDiskStats ProcReader::readDiskStats() {
+    SystemDiskStats stats = {0, 0};
+    std::ifstream file("/proc/diskstats");
+    if (file.is_open()) {
+        std::string line;
+        while (std::getline(file, line)) {
+            std::istringstream iss(line);
+            int major, minor;
+            std::string deviceName;
+            iss >> major >> minor >> deviceName;
+            
+            if (deviceName.find("loop") == std::string::npos && deviceName.find("ram") == std::string::npos) {
+                long long readsCompleted, readsMerged, sectorsRead, timeReading;
+                long long writesCompleted, writesMerged, sectorsWritten;
+                
+                if (iss >> readsCompleted >> readsMerged >> sectorsRead >> timeReading >> writesCompleted >> writesMerged >> sectorsWritten) {
+                    stats.readBytes += sectorsRead * 512;
+                    stats.writeBytes += sectorsWritten * 512;
+                }
+            }
+        }
+    }
+    return stats;
 }

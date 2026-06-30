@@ -5,6 +5,7 @@
 #include "Process.h"
 
 struct SystemCpuStats {
+    std::string name;
     unsigned long long user;
     unsigned long long nice;
     unsigned long long system;
@@ -26,11 +27,25 @@ struct SystemMemoryStats {
     long memAvailable;
 };
 
+struct SystemNetworkStats {
+    long long rxBytes;
+    long long txBytes;
+};
+
+struct SystemDiskStats {
+    long long readBytes;
+    long long writeBytes;
+};
+
 class ProcReader {
 public:
-    static SystemCpuStats readCpuStats();
+    static std::vector<SystemCpuStats> readCpuStats();
 
     static SystemMemoryStats readMemoryStats();
+
+    static SystemNetworkStats readNetworkStats();
+
+    static SystemDiskStats readDiskStats();
 
     static std::vector<Process> readProcesses();
 
